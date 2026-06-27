@@ -1,18 +1,26 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles.css'
+import editorialLeftImage from './assets/editorial-left.png'
+import editorialRightImage from './assets/editorial-right.png'
+import heroLeftImage from './assets/hero-left.png'
+import heroRightImage from './assets/hero-right.png'
+import mobileHeroPrimaryImage from './assets/mobile-image-0.png'
+import mobileHeroSecondaryImage from './assets/mobile-image-1.png'
+import mobileProjectLeftImage from './assets/mobile-image-2.png'
+import mobileProjectRightImage from './assets/mobile-image-3.png'
 
 const details = ['His feelings', 'His joy', 'His love', 'her time']
 
 const projects = [
   {
-    image: '/src/assets/editorial-left.png',
+    image: editorialLeftImage,
     tags: ['BEST FRIENDS FOR LIFE', 'EVERLASTING JOY AND PEACE'],
     caption:
       "This gnarly bank to brick ledge in Shepherd's Bush slid but only after putting a massive dent in my backslide groove.",
   },
   {
-    image: '/src/assets/editorial-right.png',
+    image: editorialRightImage,
     tags: ['LIFE TIME', 'BUNDLE OF JOY'],
     caption:
       "This gnarly bank to brick ledge in Shepherd's Bush slid but only after putting a massive dent in my backslide groove.",
@@ -21,12 +29,12 @@ const projects = [
 
 const mobileProjects = [
   {
-    image: '/src/assets/mobile-image-2.png',
+    image: mobileProjectLeftImage,
     title: 'This gnarly bank to brick ledge in Shepherd’s Bush slid but only after putting a massive dent in my backslide groove.',
     tags: ['Best friends for life', 'Everlasting joy and peace'],
   },
   {
-    image: '/src/assets/mobile-image-3.png',
+    image: mobileProjectRightImage,
     title: 'This gnarly bank to brick ledge in Shepherd’s Bush slid but only after putting a massive dent in my backslide groove.',
     tags: ['Life time', 'Bundle of joy'],
   },
@@ -174,7 +182,7 @@ function MobileLayout() {
 
       <section id="mobile-work" className="mobile-story">
         <div className="mobile-image-frame mobile-hero-primary">
-          <img src="/src/assets/mobile-image-0.png" alt="" />
+          <img src={mobileHeroPrimaryImage} alt="" />
         </div>
 
         <TypewriterText className="mobile-copy mobile-hero-copy" text={desktopHeroCopyText} />
@@ -182,7 +190,7 @@ function MobileLayout() {
         <MobileRail title="Her Gaze" />
 
         <div className="mobile-image-frame mobile-hero-secondary">
-          <img src="/src/assets/mobile-image-1.png" alt="" />
+          <img src={mobileHeroSecondaryImage} alt="" />
         </div>
 
         <p className="mobile-copy mobile-body-copy">
@@ -223,13 +231,13 @@ function DesktopLayout() {
 
       <section id="work" className="hero-grid">
         <div className="hero-left image-frame">
-          <img src="/src/assets/hero-left.png" alt="" />
+          <img src={heroLeftImage} alt="" />
         </div>
 
         <TypewriterText className="hero-copy" text={desktopHeroCopyText} />
 
         <div className="hero-right image-frame">
-          <img src="/src/assets/hero-right.png" alt="" />
+          <img src={heroRightImage} alt="" />
           <div className="conversation-overlay" aria-hidden="true">
             <span className="conversation-bubble conversation-bubble-one">I remember this hill</span>
             <span className="conversation-bubble conversation-bubble-two">Paris light, but louder</span>

@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { motion, useAnimationFrame, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
 import './styles.css'
 import twoPeopleBikeGardenVideo from './assets/two-people-bike-garden-7s.mp4'
 import threeKidsRunningGardenVideo from './assets/three-kids-running-garden-7s.mp4'
@@ -11,10 +12,25 @@ import heroRightImage from './assets/hero-right.png'
 import mobileHeroPrimaryImage from './assets/mobile-image-0.png'
 import mobileHeroPrimaryLensImage from './assets/mobile-image-0-lens.png'
 import mobileHeroSecondaryImage from './assets/mobile-image-1.png'
-import mobileProjectLeftImage from './assets/mobile-image-2.png'
-import mobileProjectRightImage from './assets/mobile-image-3.png'
+import mobileEditorialLeftImage from './assets/mobile-image-2.png'
+import mobileEditorialRightImage from './assets/mobile-image-3.png'
 
 const details = ['His feelings', 'His joy', 'His love', 'her time']
+
+const onboardingImages = [
+  { image: heroLeftImage, alt: 'Editorial portrait' },
+  { image: heroRightImage, alt: 'Friends in a garden' },
+  { image: mobileHeroPrimaryImage, alt: 'Editorial fashion story' },
+  { image: mobileHeroSecondaryImage, alt: 'Editorial landscape' },
+  { image: editorialLeftImage, alt: 'Editorial print study' },
+  { image: editorialRightImage, alt: 'Editorial colour study' },
+  { image: heroLeftLensImage, alt: 'Editorial close-up' },
+  { image: mobileHeroPrimaryLensImage, alt: 'Editorial detail' },
+  { image: mobileEditorialLeftImage, alt: 'Editorial portrait study' },
+  { image: mobileEditorialRightImage, alt: 'Editorial square study' },
+]
+
+const onboardingFrames = onboardingImages
 
 const projects = [
   {
@@ -35,12 +51,14 @@ const projects = [
 
 const mobileProjects = [
   {
-    image: mobileProjectLeftImage,
+    image: twoPeopleBikeGardenVideo,
+    videoLabel: 'Two people riding bicycles in a green garden',
     title: 'This gnarly bank to brick ledge in Shepherd’s Bush slid but only after putting a massive dent in my backslide groove.',
     tags: ['Best friends for life', 'Everlasting joy and peace'],
   },
   {
-    image: mobileProjectRightImage,
+    image: threeKidsRunningGardenVideo,
+    videoLabel: 'Two boys and a girl running through a sunlit garden field',
     title: 'This gnarly bank to brick ledge in Shepherd’s Bush slid but only after putting a massive dent in my backslide groove.',
     tags: ['Life time', 'Bundle of joy'],
   },
@@ -99,16 +117,27 @@ function TypewriterText({ className = '', text }) {
         {lines.map((line, lineIndex) => (
           <React.Fragment key={`${line}-${lineIndex}`}>
             {line ? (
-              line.split('').map((character, index) => {
-                const currentIndex = characterIndex
-                characterIndex += 1
+              line.split(/(\s+)/).map((token, tokenIndex) => {
+                if (/^\s+$/.test(token)) {
+                  characterIndex += token.length
+                  return <React.Fragment key={`${lineIndex}-${tokenIndex}-space`}> </React.Fragment>
+                }
+
                 return (
-                  <span
-                    className="typewriter-char"
-                    style={{ '--char-index': currentIndex }}
-                    key={`${lineIndex}-${index}-${character}`}
-                  >
-                    {character === ' ' ? '\u00A0' : character}
+                  <span className="typewriter-word" key={`${lineIndex}-${tokenIndex}-${token}`}>
+                    {token.split('').map((character, index) => {
+                      const currentIndex = characterIndex
+                      characterIndex += 1
+                      return (
+                        <span
+                          className="typewriter-char"
+                          style={{ '--char-index': currentIndex }}
+                          key={`${lineIndex}-${tokenIndex}-${index}-${character}`}
+                        >
+                          {character}
+                        </span>
+                      )
+                    })}
                   </span>
                 )
               })
@@ -122,6 +151,35 @@ function TypewriterText({ className = '', text }) {
       </span>
     </p>
   )
+}
+
+function useScrollReveal() {
+  const ref = useRef(null)
+  const [isRevealed, setIsRevealed] = useState(false)
+
+  useEffect(() => {
+    const node = ref.current
+
+    if (!node || isRevealed) {
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setIsRevealed(true)
+          observer.disconnect()
+        }
+      },
+      { threshold: 0.01, rootMargin: '0px 0px 18% 0px' },
+    )
+
+    observer.observe(node)
+
+    return () => observer.disconnect()
+  }, [isRevealed])
+
+  return [ref, isRevealed]
 }
 
 function LinkRail({ title, items = details, className = '' }) {
@@ -167,11 +225,17 @@ function MobileRail({ title, items = details }) {
   )
 }
 
-function MobileProject({ image, title, tags }) {
+function MobileProject({ image, videoLabel = 'Editorial project video', title, tags }) {
+  const isVideo = image.includes('.mp4')
+
   return (
-    <article className={`mobile-project ${image.endsWith('.gif') ? 'mobile-project-animated' : ''}`}>
+    <article className={`mobile-project ${isVideo || image.endsWith('.gif') ? 'mobile-project-animated' : ''}`}>
       <div className="mobile-image-frame mobile-project-image">
-        <img src={image} alt="" />
+        {isVideo ? (
+          <video src={image} autoPlay muted loop playsInline preload="auto" aria-label={videoLabel} />
+        ) : (
+          <img src={image} alt="" />
+        )}
       </div>
       <p className="mobile-project-title">{title}</p>
       <MobileRail items={tags} />
@@ -179,7 +243,7 @@ function MobileProject({ image, title, tags }) {
   )
 }
 
-function ImageMagnifier({ image, lensImage = image, className = '', lensClassName = '' }) {
+function ImageMagnifier({ image, lensImage = image, activeZone, className = '', lensClassName = '' }) {
   const [lens, setLens] = useState({
     active: false,
     x: 78,
@@ -196,9 +260,18 @@ function ImageMagnifier({ image, lensImage = image, className = '', lensClassNam
     const lensElement = event.currentTarget.querySelector('.magnifier-lens')
     const imageRect = imageElement.getBoundingClientRect()
     const lensRect = lensElement.getBoundingClientRect()
-    const zoom = event.currentTarget.classList.contains('mobile-magnifier-frame') ? 2.45 : 2.28
+    const zoom = event.currentTarget.classList.contains('mobile-magnifier-frame') ? 1.9 : 1.82
     const x = ((event.clientX - rect.left) / rect.width) * 100
     const y = ((event.clientY - rect.top) / rect.height) * 100
+    const isInsideActiveZone =
+      !activeZone ||
+      (x >= activeZone.minX && x <= activeZone.maxX && y >= activeZone.minY && y <= activeZone.maxY)
+
+    if (!isInsideActiveZone) {
+      setLens((current) => ({ ...current, active: false }))
+      return
+    }
+
     const imageX = event.clientX - imageRect.left
     const imageY = event.clientY - imageRect.top
     const lensWidth = lensRect.width || 140
@@ -244,6 +317,7 @@ function ImageMagnifier({ image, lensImage = image, className = '', lensClassNam
 
 function ProjectCard({ image, videoLabel = 'Portfolio project video', tags, caption }) {
   const isVideo = image.includes('.mp4')
+  const [captionRef, isCaptionRevealed] = useScrollReveal()
 
   return (
     <article className="project-card">
@@ -257,13 +331,148 @@ function ProjectCard({ image, videoLabel = 'Portfolio project video', tags, capt
           <span aria-hidden="true" />
           <div>
             {tags.map((tag) => (
-              <p key={tag}>{tag}</p>
+              <p key={tag} tabIndex={0} aria-label={tag}>
+                <ClothText text={tag} />
+              </p>
             ))}
           </div>
         </div>
-        <p>{caption}</p>
+        <div className="project-caption-shell" ref={captionRef}>
+          {isCaptionRevealed ? (
+            <TypewriterText className="project-caption" text={caption} />
+          ) : (
+            <p className="project-caption project-caption-pending" aria-label={caption}>
+              {caption}
+            </p>
+          )}
+        </div>
       </div>
     </article>
+  )
+}
+
+function clamp(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value))
+}
+
+function filmRingRadius(frameWidth, spacing, count, diameterScale) {
+  const naturalRadius = ((frameWidth + spacing) * count) / (Math.PI * 2)
+  return naturalRadius * (0.88 + clamp(diameterScale, 0, 100) / 500)
+}
+
+function filmRingTransform(progress, tilt, verticalOffset, fitScale = 1) {
+  const degrees = (progress * 180) / Math.PI
+  return `translate3d(0px, ${verticalOffset * fitScale}px, 0px) scale(${fitScale}) rotateX(${tilt}deg) rotateY(${degrees}deg)`
+}
+
+function CurvedFilmFrame({ frame, index, count, frameWidth, frameHeight, ringRadius, sliceCount }) {
+  const sliceWidth = frameWidth / sliceCount
+  const seamOverlap = Math.max(6, sliceWidth * 0.08)
+  const cardCenterAngle = (index / count) * Math.PI * 2
+  const cardAngularSpan = (frameWidth + Math.max(10, frameWidth * 0.03)) / ringRadius
+
+  return Array.from({ length: sliceCount }, (_, sliceIndex) => {
+    const sliceProgress = (sliceIndex + 0.5) / sliceCount - 0.5
+    const sliceAngle = cardCenterAngle + sliceProgress * cardAngularSpan
+
+    return (
+      <div
+        className="curved-film-slice"
+        key={`${frame.alt}-${index}-${sliceIndex}`}
+        style={{
+          width: sliceWidth + seamOverlap,
+          height: frameHeight,
+          marginLeft: -(sliceWidth + seamOverlap) / 2,
+          marginTop: -frameHeight / 2,
+          transform: `rotateY(${(sliceAngle * 180) / Math.PI}deg) translateZ(${ringRadius}px)`,
+        }}
+      >
+        <img
+          src={frame.image}
+          alt=""
+          draggable={false}
+          style={{ left: -sliceIndex * sliceWidth, width: frameWidth, height: frameHeight }}
+        />
+      </div>
+    )
+  })
+}
+
+function EditorialFilmLoader({ isExiting, progress }) {
+  const shouldReduceMotion = useReducedMotion()
+  const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
+  const rollProgress = useMotionValue(0)
+  const lastFrameTime = useRef(null)
+  const isDesktop = viewportWidth >= 1024
+  const isTablet = viewportWidth >= 680
+  const frameWidth = isDesktop ? 300 : isTablet ? 240 : 190
+  const frameHeight = isDesktop ? 220 : isTablet ? 176 : 140
+  const frameCount = isDesktop ? 10 : isTablet ? 8 : 6
+  const sceneFrames = onboardingFrames.slice(0, frameCount)
+  const ringRadius = filmRingRadius(frameWidth, 0, sceneFrames.length, 58)
+  const ringTilt = isDesktop ? 8 : isTablet ? 7 : 6
+  const projectionDistance = Math.max(1800, ringRadius * 7)
+  const availableRingWidth = Math.max(1, viewportWidth - (isDesktop ? 112 : isTablet ? 72 : 40))
+  const widestSlice = frameWidth / 16 + Math.max(6, (frameWidth / 16) * 0.08)
+  const perspectiveScaleAtFront = projectionDistance / Math.max(1, projectionDistance - ringRadius)
+  const projectedRingWidth = (ringRadius * 2 + widestSlice) * perspectiveScaleAtFront * 1.035
+  const ringFitScale = clamp(availableRingWidth / projectedRingWidth, 0.12, 1)
+  const ringTiltRadians = (ringTilt * Math.PI) / 180
+  const filmHeight = frameHeight * Math.cos(ringTiltRadians) + ringRadius * 2 * Math.sin(ringTiltRadians)
+  const scaledFilmHeight = filmHeight * ringFitScale
+  const filmTransform = useTransform(rollProgress, (value) => filmRingTransform(value, ringTilt, ringRadius * 0.1, ringFitScale))
+
+  useEffect(() => {
+    const updateViewportWidth = () => setViewportWidth(window.innerWidth)
+    window.addEventListener('resize', updateViewportWidth)
+    return () => window.removeEventListener('resize', updateViewportWidth)
+  }, [])
+
+  useAnimationFrame((time) => {
+    const previous = lastFrameTime.current
+    lastFrameTime.current = time
+
+    if (shouldReduceMotion || previous === null) {
+      return
+    }
+
+    rollProgress.set(rollProgress.get() + ((time - previous) / 1000) * 0.78)
+  })
+
+  return (
+    <div className={`loader-screen ${isExiting ? 'is-exiting' : ''}`} aria-label="Loading Collete editorial">
+      <div className="loader-copy" aria-hidden="true">
+        <span>Colette</span>
+        <small>Art directed content for fashion and lifestyle brands</small>
+      </div>
+
+      <div
+        className="film-loader-stage"
+        aria-hidden="true"
+        style={{ height: scaledFilmHeight, perspective: projectionDistance, perspectiveOrigin: '50% 44%' }}
+      >
+        <motion.div
+          className="curved-film-wheel"
+          style={{ height: filmHeight, marginTop: -filmHeight / 2, transform: shouldReduceMotion ? filmRingTransform(0, ringTilt, ringRadius * 0.1, ringFitScale) : filmTransform }}
+        >
+          {sceneFrames.map((frame, index) => (
+            <CurvedFilmFrame
+              key={`${frame.alt}-${index}`}
+              frame={frame}
+              index={index}
+              count={sceneFrames.length}
+              frameWidth={frameWidth}
+              frameHeight={frameHeight}
+              ringRadius={ringRadius}
+              sliceCount={16}
+            />
+          ))}
+        </motion.div>
+      </div>
+
+      <div className="loader-rule" style={{ '--loader-progress': `${progress}%` }} aria-hidden="true" />
+      <div className="loader-percent" aria-hidden="true">{progress}%</div>
+    </div>
   )
 }
 
@@ -285,6 +494,7 @@ function MobileLayout() {
         <ImageMagnifier
           image={mobileHeroPrimaryImage}
           lensImage={mobileHeroPrimaryLensImage}
+          activeZone={{ minX: 68, maxX: 100, minY: 9, maxY: 96 }}
           className="mobile-image-frame mobile-magnifier-frame mobile-hero-primary"
           lensClassName="mobile-magnifier-lens"
         />
@@ -338,6 +548,7 @@ function DesktopLayout() {
         <ImageMagnifier
           image={heroLeftImage}
           lensImage={heroLeftLensImage}
+          activeZone={{ minX: 58, maxX: 91, minY: 4, maxY: 96 }}
           className="hero-left image-frame desktop-magnifier-frame"
           lensClassName="desktop-magnifier-lens"
         />
@@ -377,10 +588,45 @@ function DesktopLayout() {
 }
 
 function App() {
+  const [showLoader, setShowLoader] = useState(true)
+  const [loaderExiting, setLoaderExiting] = useState(false)
+  const [loaderProgress, setLoaderProgress] = useState(0)
+  const [animationRunKey, setAnimationRunKey] = useState(0)
+
+  useEffect(() => {
+    let animationFrame
+    const startedAt = performance.now()
+    const duration = 2600
+
+    function updateProgress(now) {
+      const elapsed = now - startedAt
+      const nextProgress = Math.min(100, Math.round((elapsed / duration) * 100))
+      setLoaderProgress(nextProgress)
+
+      if (nextProgress < 100) {
+        animationFrame = window.requestAnimationFrame(updateProgress)
+      }
+    }
+
+    animationFrame = window.requestAnimationFrame(updateProgress)
+    const exitTimer = window.setTimeout(() => setLoaderExiting(true), 2600)
+    const removeTimer = window.setTimeout(() => {
+      setShowLoader(false)
+      setAnimationRunKey((currentKey) => currentKey + 1)
+    }, 3300)
+
+    return () => {
+      window.cancelAnimationFrame(animationFrame)
+      window.clearTimeout(exitTimer)
+      window.clearTimeout(removeTimer)
+    }
+  }, [])
+
   return (
     <main className="min-h-screen bg-white text-[#171717] antialiased">
-      <DesktopLayout />
-      <MobileLayout />
+      {showLoader ? <EditorialFilmLoader isExiting={loaderExiting} progress={loaderProgress} /> : null}
+      <DesktopLayout key={`desktop-${animationRunKey}`} />
+      <MobileLayout key={`mobile-${animationRunKey}`} />
     </main>
   )
 }
